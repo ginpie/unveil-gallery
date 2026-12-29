@@ -374,9 +374,25 @@
   letter-spacing: 0.08em;
 }
 
-.album-frame.is-loading .stage-error,
-.album-frame.is-done .stage-error {
-  display: none;
+.stage-error .stage-error-hint {
+  max-width: 26em;
+  color: rgba(244, 232, 212, 0.64);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  line-height: 1.9;
+  letter-spacing: 0.02em;
+}
+
+.stage-error code {
+  padding: 1px 5px;
+  border: 1px solid rgba(244, 232, 212, 0.12);
+  border-radius: 5px;
+  color: var(--gold-soft);
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-size: 11px;
+  letter-spacing: 0;
+  background: rgba(244, 232, 212, 0.08);
+  white-space: nowrap;
 }
 
 .stage-nav {

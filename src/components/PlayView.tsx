@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
-import { artLayers, MUSE_PAGE_COUNT, MUSES, pageLabel } from "../domain/muses";
+import { artLayers, isRemoteArtUrl } from "../config/art";
+import { MUSE_PAGE_COUNT, MUSES, pageLabel } from "../domain/muses";
 import type { Muse, MuseId } from "../domain/muses";
 import type { Progress } from "../domain/progress";
 import { galleryAudio } from "../engine/audio";
@@ -35,8 +36,32 @@ interface PlayViewProps {
 
 const VEIL_NAMES = ["墨稿", "淡彩", "薄金"] as const;
 
+type LoadErrorKind = "missing" | "failed";
+
 function prefersReducedMotion(): boolean {
   return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function ArtErrorNotice({ kind, onRetry }: { kind: LoadErrorKind; onRetry?: () => void }) {
+  return (
+    <div className="stage-error" role="alert">
+      <p>{kind === "missing" ? "这一页的图片地址还没有填写。" : "这一页暂时没有冲洗出来。"}</p>
+      {kind === "missing" ? (
+        <p className="stage-error-hint">
+          请在 <code>src/config/art.ts</code> 填入这一页四张图的线上地址，然后重新打开画页。
+        </p>
+      ) : (
+        <>
+          <p className="stage-error-hint">图片地址可能填错、加载失败，或图床不允许外链。</p>
+          {onRetry ? (
+            <button type="button" className="btn btn-paper" onClick={onRetry}>
+              再试一次
+            </button>
+          ) : null}
+        </>
+      )}
+    </div>
+  );
 }
 
 export function PlayView({
@@ -68,7 +93,7 @@ export function PlayView({
 
   const [ready, setReady] = useState(false);
   const [started, setStarted] = useState(false);
-  const [loadError, setLoadError] = useState(false);
+  const [loadError, setLoadError] = useState<LoadErrorKind | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
 
   const page = progress.pages[muse.id];
@@ -88,10 +113,17 @@ export function PlayView({
     let cancelled = false;
     let engine: WipeEngine | null = null;
     setReady(false);
-    setLoadError(false);
+    setLoadError(null);
     setStarted(false);
 
     const sources = artLayers(muse.id).slice(startCleared);
+    if (sources.some((source) => !source)) {
+      console.warn(
+        `[unveil] Missing artwork URL for "${muse.id}". Fill the four addresses in src/config/art.ts.`,
+      );
+      setLoadError("missing");
+      return;
+    }
     loadImages(sources)
       .then((images) => {
         if (cancelled) return;
@@ -130,11 +162,11 @@ export function PlayView({
           engineRef.current = engine;
           setReady(true);
         } catch {
-          if (!cancelled) setLoadError(true);
+          if (!cancelled) setLoadError("failed");
         }
       })
       .catch(() => {
-        if (!cancelled) setLoadError(true);
+        if (!cancelled) setLoadError("failed");
       });
 
     return () => {
@@ -166,7 +198,10 @@ export function PlayView({
   };
 
   const finalSrc = artLayers(muse.id)[3];
+  const finalIsRemote = finalSrc ? isRemoteArtUrl(finalSrc) : false;
+  const finalActionLabel = finalIsRemote ? "打开终稿" : "保存画页";
   const downloadName = `一页惊鸿-${pageLabel(muse.order)}-${muse.name}.webp`;
+  const showLoading = !ready && !wasDoneOnMount && loadError === null;
 
   const handleToolReset = () => {
     if (done) onReplay(muse.id);
@@ -188,13 +223,15 @@ export function PlayView({
           <span>{muse.name}</span>
         </div>
         <div className="top-actions">
-          {settled ? (
+          {settled && finalSrc ? (
             <a
               className="icon-btn"
               href={finalSrc}
-              download={downloadName}
-              aria-label="保存画页"
-              title="保存画页"
+              target={finalIsRemote ? "_blank" : undefined}
+              rel={finalIsRemote ? "noopener noreferrer" : undefined}
+              download={finalIsRemote ? undefined : downloadName}
+              aria-label={finalActionLabel}
+              title={finalActionLabel}
             >
               <DownloadIcon size={19} />
             </a>
@@ -227,7 +264,7 @@ export function PlayView({
             className={[
               "album-frame",
               settled ? "is-done" : "",
-              !ready && !wasDoneOnMount ? "is-loading" : "",
+              showLoading ? "is-loading" : "",
               started ? "is-started" : "",
             ]
               .filter(Boolean)
@@ -265,6 +302,7 @@ export function PlayView({
                 </span>
                 <span className="frame-signed-note">这一页已有落款</span>
                 <SignatureStamp muse={muse} className="frame-signature" />
+                {!finalSrc ? <ArtErrorNotice kind="missing" /> : null}
               </>
             ) : (
               <>
@@ -304,12 +342,12 @@ export function PlayView({
                   </span>
                 ) : null}
                 {loadError ? (
-                  <div className="stage-error" role="alert">
-                    <p>这一页暂时没有冲洗出来。</p>
-                    <button type="button" className="btn btn-paper" onClick={() => setLoadAttempt((n) => n + 1)}>
-                      再试一次
-                    </button>
-                  </div>
+                  <ArtErrorNotice
+                    kind={loadError}
+                    onRetry={
+                      loadError === "failed" ? () => setLoadAttempt((attempt) => attempt + 1) : undefined
+                    }
+                  />
                 ) : null}
                 {settled ? (
                   <>

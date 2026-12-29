@@ -119,6 +119,16 @@ export function DownloadIcon(props: IconProps) {
   );
 }
 
+export function PictureIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <rect x="3.8" y="5" width="16.4" height="14" rx="2.6" />
+      <circle cx="9" cy="10" r="1.4" />
+      <path d="m5.5 17 4.2-4.4 3 3 2.2-2.2 3.5 3.6" />
+    </Svg>
+  );
+}
+
 export function GridIcon(props: IconProps) {
   return (
     <Svg {...props}>

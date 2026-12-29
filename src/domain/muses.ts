@@ -179,14 +179,3 @@ export function isFreeMuse(id: MuseId): boolean {
 export function pageLabel(order: number): string {
   return String(order).padStart(2, "0");
 }
-
-/** Three removable veils followed by the final artwork that sits beneath them. */
-export function artLayers(id: MuseId): readonly [string, string, string, string] {
-  const base = `${import.meta.env.BASE_URL}art/${id}`;
-  return [
-    `${base}-sketch.webp`,
-    `${base}-wash.webp`,
-    `${base}-gilt.webp`,
-    `${base}-final.webp`,
-  ];
-}
